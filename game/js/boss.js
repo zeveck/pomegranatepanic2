@@ -28,10 +28,13 @@ export function createBoss(w) {
 
 export const bossSpeed = b => 1.4 + 0.1 * (5 - b.hp);
 
+// In world coordinates, like the pom, ramps and fireballs (the arena's camera
+// is locked, so this is his place on screen plus w.cameraY). drawBoss shifts it
+// back to the screen.
 function geom(w) {
   const b = w.boss, H = C.dims.H;
   const left = C.W / 2 - HADES_W / 2 + b.drift;
-  const top = H - HEAD_TOP + b.rise;
+  const top = w.cameraY + H - HEAD_TOP + b.rise;
   return {
     left, top,
     cx: left + HADES_W * EL.cx, cy: top + HADES_H * EL.cy,
@@ -317,8 +320,9 @@ export function bossWantsFall(w, pts) {
 export function drawBoss(ctx, img, w, t, layer) {
   const b = w.boss;
   if (!b) return;
-  const g = geom(w);
   const camY = w.cameraY;
+  const gw = geom(w);  // world; drawn on screen
+  const g = { ...gw, top: gw.top - camY, cy: gw.cy - camY, scy: gw.scy - camY };
   if (layer === 'back') {
     if (b.rise >= HIDE + 60) return;
     const key = b.hurt > 0 && img['hades-hit'] ? 'hades-hit' : 'hades-' + Math.min(5, Math.max(1, 6 - Math.max(1, b.hp)));
