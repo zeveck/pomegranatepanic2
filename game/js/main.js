@@ -24,7 +24,7 @@ const g = {
   t: 0, screenT: 0, buttons: [], paused: false,
   helpPage: 0, entry: null, lastRun: null, newBest: false,
   autopilot: false, seedParam: null, fireFlare: 0, firstRun: !save.get().seenHelp,
-  hint: 0, flash: 0, victoryT: 0, rotateNote: false,
+  flash: 0, victoryT: 0, rotateNote: false,
   focus: null, // id of the menu button picked with the arrow keys
 };
 
@@ -105,7 +105,6 @@ function newRun(seed) {
   g.entry = null;
   g.lastRun = null;
   g.newBest = false;
-  g.hint = g.firstRun ? 1 : 0;
   g.victoryT = 0;
   audio.setRate(1);
   audio.music('descent');
@@ -156,7 +155,6 @@ function onEvents(w) {
       case 'place':
         audio.play('place', { vary: 0.06, vol: 0.8 });
         burst(fx, e.x, wy + 8, { n: 8, color: 'rgba(230,220,200,0.6)', speed: 90, life: 0.45, size: 6, gravity: -20, kind: 'dust', spread: Math.PI, dir: Math.PI / 2 });
-        g.hint = 0;
         break;
       case 'deny': audio.play('deny', { vol: 0.6 }); break;
       case 'land': if (!e.soft) audio.play('land', { vary: 0.08, vol: 0.6 }); break;
@@ -655,7 +653,6 @@ function drawGame() {
     ghost.ghost = true; ghost.blocked = w.cooldown > 0;
     R.drawRamp(ctx, img, ghost, 0);
   }
-  if (g.hint > 0 && g.screen === 'play') drawHint(w);
   if (input.isTouch && g.screen === 'play' && !w.dying && w.ready <= 0) drawNextGlyph(w);
   if (w.boss) drawBoss(ctx, img, w, g.t, 'mid');
   if (!(w.dying && w.dieT > 0.35)) R.drawPom(ctx, img, w.pom, w.cameraY, w.golden, g.t, w.boss && w.boss.bubble ? 1 : 1);
@@ -690,16 +687,6 @@ function drawNextGlyph(w) {
   ctx.strokeStyle = w.cooldown > 0 ? 'rgba(170,170,190,0.7)' : 'rgba(255,210,90,0.85)'; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.moveTo(x - dx, y - dy); ctx.lineTo(x - dx + 2 * dx * Math.min(1, k), y - dy + 2 * dy * Math.min(1, k)); ctx.stroke();
   ctx.restore();
-}
-
-function drawHint(w) {
-  const x = w.pom.x + 70, y = w.pom.y - w.cameraY + 150;
-  const a = 0.5 + 0.5 * Math.sin(g.t * 5);
-  ctx.save(); ctx.globalAlpha = a;
-  const ghost = makeRamp(x, y, w.next.angle, w.next.length); ghost.ghost = true;
-  R.drawRamp(ctx, img, ghost, 0);
-  ctx.restore();
-  R.text(ctx, input.isTouch ? 'Tap below the pom!' : 'Click below the pom!', C.W / 2, y + 60, { size: 30, color: '#ffd25a' });
 }
 
 function drawHud(w) {
