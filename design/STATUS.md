@@ -8,6 +8,10 @@
 
 (Run for the owner on 2026-11-13.)
 
+> /gamegen:gamegen --fix all --publish --no-confirm --out pomegranatepanic2
+
+(2026-12-08) #2: Remove the first-run "Click below the pom!" hint, which never shows (https://github.com/zeveck/pomegranatepanic2/issues/2)
+
 ## Settings
 
 - Platform: both (desktop + mobile) · Target: web · Scope: medium · Budget: $20 · Rounds: 2
@@ -34,3 +38,4 @@
 - [x] 8 Wrap up — README, social card, Pages workflow, served on localhost
 - [x] Change (2026-11-13): "Report a bug" (feedback on) on the title and pause menus (mouse, touch, ↑/↓ + Enter), Ctrl+Shift+F shortcut, form themed purple and gold; play-tested at 1280×720, 800×600, iPhone 15 upright and sideways; boss runs (seeds 1–12) and full runs (seeds 11–20) replayed with 0 accidental opens, full runs identical to before the change; published
 - [x] Change (2026-11-14): Report a bug: updated to the fixed form (gh-feedback 2026.11.14)
+- [x] Fix (2026-12-08): #2 removed the never-shown first-run hint (c1df7f2): every way into a run clears the first-run flag first, so nothing a player sees changes. Checked: first run from a fresh save at desktop and phone, seeded autopilot runs 11–13 for 240 s (11 beat Hades), no console errors; fresh review: no defects. pages.yml moved to the two-job template (cache exclusions kept). Published, issue closed by the push.
