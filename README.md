@@ -60,6 +60,10 @@ fight.
 - **Combos:** let the pom fall a long way before catching it and it bounces
   for points. Chain bounces and bumpers for up to 10x.
 - **Pause:** Esc or P, or the pause button. **Mute:** M, or the music and sound buttons.
+- **Controller:** plug in a PS5 controller (USB or Bluetooth) and press any
+  button; it works best in Chrome or Edge. The left stick aims anywhere on the
+  screen (let go and it's back in the middle), ✕ drops the ramp (so do L1, R1,
+  L2 and R2), and Options pauses. Xbox, Switch and other controllers work too.
 - Found a bug? Pause and pick "Report a bug", or press Ctrl+Shift+F (you'll
   need a GitHub account).
 - On a phone, play upright. You can install it from your browser's menu to

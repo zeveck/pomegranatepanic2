@@ -70,6 +70,25 @@ Desktop:
 | Menus | click buttons | Enter / Space = primary button; ↑/↓ pick a button on the title and pause menus, then Enter / Space; type letters in initials entry, Backspace, Enter |
 | Report a bug | "Report a bug" on the title and pause menus | Ctrl+Shift+F, from anywhere (pauses first) |
 
+Controller (buttons by position; the game shows the PlayStation, Xbox or
+Nintendo names of the one last used, and goes back to mouse and keys the
+moment they're used):
+
+| Action | Controller |
+|---|---|
+| Aim ramp | left stick (or right): its place is the ghost ramp's place on the screen, the middle when let go, the edges and corners at full tilt; the d-pad picks one of nine spots |
+| Place ramp | bottom face button (✕ / A); also the left one (□ / X) and any shoulder or trigger |
+| Pause / resume | Options (Menu, +) |
+| Menus | left stick or d-pad moves the highlight, ✕ picks, ○ goes back |
+| Initials | up/down turns the letter, ✕ next (then Save), ○ back one |
+| Unplugged mid-run | pauses, "Controller disconnected" |
+
+The stick sets the place instead of steering a cursor because of the pace: a
+ramp is wanted about every 0.8 s at 1× and 0.5 s at 4×, and a fall from a
+ramp's end to the fire is 1.4 s at 1× and 1.0 s at 4×. A steered cursor can't
+cross the screen in that. It's never anchored to the pom: a ghost that follows
+the pom by itself makes the descent impossible to lose by tapping one button.
+
 The bug report shortcut keeps F: no game action uses F, and the game ignores
 every key pressed with Ctrl, so Ctrl+Shift+F can't type an initial or reach
 the game. (Every letter is a game key in initials entry, so no letter would

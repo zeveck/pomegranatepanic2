@@ -10,6 +10,7 @@ import { createFx, burst, floatText, toast, updateFx } from './fx.js';
 import * as R from './render.js';
 import { button, panel, hit, fmt, seedPips, titleText, drawIcon } from './ui.js';
 import { autopilotTick } from './autopilot.js';
+import { pad, padText, CONFIRM, BACK, OPTIONS, PLACE } from './gamepad.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -26,6 +27,7 @@ const g = {
   autopilot: false, seedParam: null, fireFlare: 0, firstRun: !save.get().seenHelp,
   flash: 0, victoryT: 0, rotateNote: false,
   focus: null, // id of the menu button picked with the arrow keys
+  padLost: false, // the controller came unplugged mid-run
 };
 
 // ---------- "Report a bug" (gh-feedback) ----------
@@ -125,6 +127,7 @@ function pause() {
 }
 function resume() {
   if (g.screen !== 'pause') return;
+  g.padLost = false;
   pauseShot = null;
   g.focus = null;
   g.screen = 'play';
@@ -278,6 +281,7 @@ function handleInput(dt) {
   const { presses, keys } = input.drain();
   for (const k of keys) onKey(k);
   for (const p of presses) onPress(p);
+  padTick();
 }
 
 function buttonAt(x, y) {
@@ -404,6 +408,119 @@ function saveEntry() {
 }
 function skipEntry() { if (g.entry) g.entry.skipped = true; }
 
+// ---------- controller ----------
+// In play the stick's place is the ghost ramp's place on the screen (pad.aim),
+// and a press goes through tryPlace like a click. Everywhere else the stick or
+// the d-pad moves the highlight (g.focus) over every button on the screen.
+
+function padOff() {
+  g.padLost = false;
+  if (!pad.on) return;
+  pad.on = false;
+  g.focus = null;
+  canvas.style.cursor = '';
+}
+addEventListener('keydown', e => { if (!['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) padOff(); }, true);
+addEventListener('pointerdown', padOff, true);
+// (Hiding the pointer can send a "move" that went nowhere.)
+addEventListener('pointermove', e => { if (e.movementX || e.movementY) padOff(); }, true);
+
+const entering = () => (g.screen === 'over' || g.screen === 'victory') && g.entry && !g.entry.saved && !g.entry.skipped;
+let padScreen = null;
+
+function padTick() {
+  const r = pad.poll(performance.now());
+  if (r.lost && pad.on) {
+    const playing = g.screen === 'play';
+    padOff();
+    if (playing) { pause(); g.padLost = true; }
+  }
+  if (!pad.connected) return;
+  g.padLost = false;
+  const wasOn = pad.on;
+  if (r.used && !pad.on) { pad.on = true; canvas.style.cursor = 'none'; }
+  if (!pad.on) return;
+  if (r.pressed.length) input.onFirstInput?.();
+  // The report form needs a keyboard: the controller only closes it.
+  if (fb && (input.reportOpen() || fb._isOpen)) { if (r.pressed.includes(BACK)) fb.close(); pad.waitLetGo = true; return; }
+  if (g.screen === 'loading' || g.rotateNote) return;
+  if (g.screen === 'play') {
+    padScreen = 'play';
+    if (r.pressed.includes(OPTIONS)) { pause(); return; }
+    for (const i of r.pressed) {
+      if (!PLACE.includes(i) || g.autopilot) continue;
+      const { x, y } = pad.aim();
+      if (tryPlace(g.world, x, y) === 'denied') audio.play('deny', { vol: 0.5 });
+    }
+    if (!g.padTip) { g.padTip = true; toast(g.fx, 'Left stick aims, {bottom} drops a ramp', 4); }
+    return;
+  }
+  // A new screen ignores a stick still held from the last one, and the end
+  // screens a press still meant for a ramp.
+  if (padScreen !== g.screen) { padScreen = g.screen; g.focus = null; pad.waitLetGo = true; r.dir = null; }
+  if (g.screenT < (g.screen === 'victory' ? 1.8 : g.screen === 'over' ? 1.2 : 0.05)) return;
+  for (const i of r.pressed) {
+    // (A press that takes over from the mouse or keys only shows the highlight.)
+    if (wasOn || i !== CONFIRM) padMenu(i);
+    if (g.screen !== padScreen) return;
+  }
+  if (r.dir) padMove(r.dir);
+  padFocus();
+}
+
+// The highlight's button: the one picked, or the screen's first. Null while choosing initials.
+const PAD_FIRST = { title: 'play', help: 'next', scores: 'back', pause: 'resume' };
+function padFocus() {
+  if (entering() && !g.entry.padDone) { g.focus = null; return null; }
+  const list = g.buttons.filter(b => !/^(up|dn)\d/.test(b.id));
+  const b = list.find(x => x.id === g.focus)
+    || list.find(x => x.id === (entering() ? 'save' : PAD_FIRST[g.screen] || 'again')) || null;
+  g.focus = b && b.id;
+  return b;
+}
+
+function padMenu(i) {
+  if (entering() && !g.entry.padDone) {
+    const e = g.entry;
+    if (i === CONFIRM) {
+      audio.play('click', { vol: 0.4, rate: 1.3 });
+      if (e.cursor < 2) e.cursor++; else e.padDone = true;
+    } else if (i === BACK) e.cursor = Math.max(0, e.cursor - 1);
+    return;
+  }
+  if (i === CONFIRM) {
+    const b = padFocus();
+    if (b) { audio.play('click', { vol: 0.5 }); b.action(); }
+  } else if (i === BACK) {
+    if (entering()) g.entry.padDone = false;
+    else if (g.screen === 'pause') resume();
+    else if (g.screen !== 'title') go('title');
+  } else if (i === OPTIONS && g.screen === 'pause') resume();
+}
+
+function padMove(dir) {
+  if (entering()) {
+    const e = g.entry;
+    if (!e.padDone) {
+      if (dir === 'up' || dir === 'down') spinLetter(e.cursor, dir === 'up' ? -1 : 1);
+      else e.cursor = Math.max(0, Math.min(2, e.cursor + (dir === 'left' ? -1 : 1)));
+      return;
+    }
+    if (dir === 'up') { e.padDone = false; return; }
+  }
+  const from = padFocus();
+  if (!from) return;
+  const fx = from.x + from.w / 2, fy = from.y + from.h / 2;
+  let best = null, bestD = Infinity;
+  for (const b of g.buttons) {
+    const x = b.x + b.w / 2 - fx, y = b.y + b.h / 2 - fy;
+    const along = dir === 'left' ? -x : dir === 'right' ? x : dir === 'up' ? -y : y;
+    const d = along + 2 * Math.abs(dir === 'left' || dir === 'right' ? y : x);
+    if (along > 4 && d < bestD && (dir === 'up' || dir === 'down' || Math.abs(y) < 40)) { best = b; bestD = d; }
+  }
+  if (best) { g.focus = best.id; audio.play('click', { vol: 0.3, rate: 1.4 }); }
+}
+
 // ---------- loop ----------
 
 const STEP = 1 / 60;
@@ -516,7 +633,7 @@ function muteButtons(y, x0 = C.W - 76 * 2 - 18) {
 }
 
 function drawButtons() {
-  const hov = input.aim && !input.isTouch ? buttonAt(input.aim.x, input.aim.y) : null;
+  const hov = input.aim && !input.isTouch && !pad.on ? buttonAt(input.aim.x, input.aim.y) : null;
   for (const b of g.buttons) {
     if (g.downOnButton !== b.id) b.pressed = false;
     button(ctx, b, g.t, hov === b || g.focus === b.id);
@@ -559,7 +676,11 @@ function drawTitle() {
   if (report) g.buttons.push({ id: 'report', x: C.W / 2 - 120, y: by + 258, w: 240, h: 56, label: 'Report a bug', size: 21, style: 'ghost', action: openReport });
   muteButtons(20);
   drawButtons();
-  R.text(ctx, input.isTouch ? 'Tap anywhere to play' : 'Click or press Enter to play', C.W / 2, H - 34, { size: 20, color: '#fff2c0', alpha: pulse });
+  if (pad.on) padText(ctx, 'Press {bottom} to play', C.W / 2, H - 34, { size: 20, color: '#fff2c0', alpha: pulse });
+  else {
+    R.text(ctx, input.isTouch ? 'Tap anywhere to play' : 'Click or press Enter to play', C.W / 2, H - 34, { size: 20, color: '#fff2c0', alpha: pulse });
+    if (!input.isTouch && !pad.connected && navigator.getGamepads) R.text(ctx, 'or press any button on a controller', C.W / 2, H - 64, { size: 16, color: '#fff2c0', alpha: pulse });
+  }
   const best = save.get().best;
   if (best > 0) R.text(ctx, `Best ${fmt(best)}`, 24, 54, { size: 22, align: 'left', color: '#ffd25a' });
 }
@@ -573,7 +694,8 @@ function drawHelp() {
   const titles = ['Catch the pomegranate', 'Bounce, bump, combo', 'Six seeds wake Hades'];
   titleText(ctx, titles[page], cx, 180, 30);
   const lines = [
-    [input.isTouch ? 'Tap below the pomegranate' : 'Click below the pomegranate', 'to drop the NEXT marble ramp.', 'Keep it out of the fire!', '', 'Ramps have a tiny cooldown:', 'tap again and it waits its turn.'],
+    pad.on ? ['The left stick aims anywhere:', 'push further, reach further.', '{bottom} drops the NEXT marble ramp.', 'Keep it out of the fire!', '', 'Too soon? Your press waits its turn.']
+    : [input.isTouch ? 'Tap below the pomegranate' : 'Click below the pomegranate', 'to drop the NEXT marble ramp.', 'Keep it out of the fire!', '', 'Ramps have a tiny cooldown:', 'tap again and it waits its turn.'],
     ['Let it fall far, then catch it:', 'big drops BOUNCE for points.', 'Chain bounces and bumpers', 'for combos up to 10x.', '', 'Hit the gold jackpot 5 times!'],
     ['Steer into the glowing seeds.', 'Each one is worth more and', 'speeds things up.', 'Collect all six and Hades rises:', 'bounce on the MIDDLE of his face', 'five times to free Persephone.'],
   ][page];
@@ -591,8 +713,11 @@ function drawHelp() {
       const a = 0.35 + 0.25 * Math.sin(g.t * 5);
       ctx.fillStyle = `rgba(255,230,120,${a})`; R.roundRect(ctx, cx - 30, iy - 26, 60, 116, 20); ctx.fill(); }
   }
-  lines.forEach((l, i) => R.text(ctx, l, cx, 470 + i * 40, { size: 25, color: '#fff6d8', weight: 700 }));
-  if (!input.isTouch && showReport()) R.text(ctx, 'Ctrl+Shift+F: report a bug', cx, H - 240, { size: 18, color: '#bfaee0', weight: 800 });
+  lines.forEach((l, i) => (l.includes('{') ? padText : R.text)(ctx, l, cx, 470 + i * 40, { size: 25, color: '#fff6d8', weight: 700 }));
+  if (pad.on) {
+    padText(ctx, '{options} Pause', cx, H - 240, { size: 18, color: '#bfaee0', weight: 800 });
+    if (!pad.standard) R.text(ctx, 'Controllers work best in Chrome or Edge', cx, H - 270, { size: 17, color: '#ffd25a', weight: 800 });
+  } else if (!input.isTouch && showReport()) R.text(ctx, 'Ctrl+Shift+F: report a bug', cx, H - 240, { size: 18, color: '#bfaee0', weight: 800 });
   for (let i = 0; i < 3; i++) {
     ctx.fillStyle = i === page ? '#ffd25a' : 'rgba(255,255,255,0.3)';
     ctx.beginPath(); ctx.arc(cx - 30 + i * 30, H - 190, 8, 0, Math.PI * 2); ctx.fill();
@@ -646,12 +771,13 @@ function drawGame() {
   if (w.seed_) R.drawSeed(ctx, img, w.seed_, w.cameraY, g.t);
   for (const r of w.ramps) R.drawRamp(ctx, img, r, w.cameraY);
   // ghost ramp
-  const gh = g.screen === 'play' && !g.autopilot ? input.ghost() : null;
-  if (gh && !buttonAt(gh.x, gh.y)) {
+  const gh = g.screen === 'play' && !g.autopilot ? (pad.on ? pad.aim() : input.ghost()) : null;
+  if (gh && (pad.on || !buttonAt(gh.x, gh.y))) {
     const gy = clampAim(gh.y);
     const ghost = makeRamp(gh.x, gy, w.next.angle, w.next.length);
     ghost.ghost = true; ghost.blocked = w.cooldown > 0;
     R.drawRamp(ctx, img, ghost, 0);
+    if (pad.on) { ctx.fillStyle = '#fff6d8'; ctx.strokeStyle = 'rgba(20,10,30,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(gh.x, gy, 6, 0, Math.PI * 2); ctx.stroke(); ctx.fill(); }
   }
   if (input.isTouch && g.screen === 'play' && !w.dying && w.ready <= 0) drawNextGlyph(w);
   if (w.boss) drawBoss(ctx, img, w, g.t, 'mid');
@@ -739,7 +865,7 @@ function drawHud(w) {
     ctx.fillStyle = 'rgba(20,10,35,0.8)';
     R.roundRect(ctx, 26, 160, C.W - 52, 54, 16); ctx.fill();
     ctx.restore();
-    R.text(ctx, tt.text, C.W / 2, 188, { size: 20, alpha: a, weight: 800 });
+    (tt.text.includes('{') ? padText : R.text)(ctx, tt.text, C.W / 2, 188, { size: 20, alpha: a, weight: 800 });
   }
   if (w.ready > 0 && g.screen === 'play') R.text(ctx, 'Get ready…', C.W / 2, H * 0.62, { size: 40, color: '#fff2c0', alpha: Math.min(1, w.ready * 2) });
   ctx.restore();
@@ -753,6 +879,7 @@ function drawPause() {
   const top = H / 2 - (report ? 300 : 260);
   panel(ctx, 60, top, C.W - 120, report ? 590 : 500);
   titleText(ctx, 'Paused', C.W / 2, top + 70, 44);
+  if (g.padLost) R.text(ctx, 'Controller disconnected', C.W / 2, top + 112, { size: 20, color: '#ffd25a' });
   g.buttons.push({ id: 'resume', x: C.W / 2 - 140, y: top + 130, w: 280, h: 80, label: 'Resume', action: resume });
   g.buttons.push({ id: 'restart', x: C.W / 2 - 140, y: top + 230, w: 280, h: 64, label: 'Restart', style: 'ghost', action: () => { audio.duck(false); startPlay(); } });
   g.buttons.push({ id: 'quit', x: C.W / 2 - 140, y: top + 310, w: 280, h: 64, label: 'Quit to title', style: 'ghost', action: () => { audio.duck(false); go('title'); } });
@@ -778,9 +905,14 @@ function drawEntry(y) {
     const x = bx + i * 100 + 50;
     ctx.fillStyle = i === e.cursor ? 'rgba(255,210,90,0.25)' : 'rgba(255,255,255,0.08)';
     R.roundRect(ctx, x - 38, y + 82, 76, 84, 12); ctx.fill();
+    if (pad.on && !e.padDone && i === e.cursor) { ctx.strokeStyle = '#fff2c0'; ctx.lineWidth = 3; R.roundRect(ctx, x - 38, y + 82, 76, 84, 12); ctx.stroke(); }
     R.text(ctx, e.letters[i], x, y + 126, { size: 56, weight: 900 });
     g.buttons.push({ id: 'up' + i, x: x - 38, y: y + 34, w: 76, h: 46, icon: 'up', style: 'small', action: () => spinLetter(i, -1) });
     g.buttons.push({ id: 'dn' + i, x: x - 38, y: y + 168, w: 76, h: 46, icon: 'down', style: 'small', action: () => spinLetter(i, 1) });
+  }
+  if (pad.on) {
+    padText(ctx, '{right} Back', 84, y + 126, { size: 20 });
+    if (!e.padDone) padText(ctx, '{bottom} Next', C.W - 84, y + 126, { size: 20 });
   }
   g.buttons.push({ id: 'save', x: C.W / 2 - 200, y: y + 230, w: 190, h: 70, label: 'Save', action: saveEntry });
   g.buttons.push({ id: 'skip', x: C.W / 2 + 10, y: y + 230, w: 190, h: 70, label: 'Skip', style: 'ghost', action: skipEntry });
@@ -865,6 +997,7 @@ window.__game = {
       ramps: w ? w.ramps.length : 0, cooldown: w ? +w.cooldown.toFixed(2) : 0, buffered: w ? !!w.buffered : false,
       seedOnScreen: w && w.seed_ ? { x: Math.round(w.seed_.x), y: Math.round(w.seed_.y - w.cameraY) } : null,
       gameOver: g.screen === 'over', won: g.screen === 'victory', entry: g.entry, stats: w ? w.stats : null,
+      input: pad.on ? 'gamepad' : input.isTouch ? 'touch' : 'keyboard', controller: pad.connected ? pad.id : null, focus: g.focus,
     };
   },
   buttons: () => g.buttons.map(b => ({ id: b.id, x: b.x + b.w / 2, y: b.y + b.h / 2, cssX: view.ox + (b.x + b.w / 2) * view.scale, cssY: view.oy + (b.y + b.h / 2) * view.scale })),
@@ -899,7 +1032,7 @@ if (fb) {
       build: window.desktop ? `desktop app (${window.desktop.platform})` : 'web',
       browser: navigator.userAgent,
       screen: `${innerWidth}x${innerHeight} @${devicePixelRatio}x`,
-      input: input.isTouch ? 'touch' : 'mouse and keyboard',
+      input: pad.on ? `controller (${pad.id})` : input.isTouch ? 'touch' : 'mouse and keyboard',
       state: flat(JSON.stringify({
         screen: s.screen, score: s.score, time: s.t, speed: s.speed, seeds: s.seeds, mode: s.mode,
         boss: b ? { stage: b.stage, hp: b.hp, phase: b.phase, blessing: b.blessing } : null,
