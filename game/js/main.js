@@ -25,7 +25,9 @@ const g = {
   t: 0, screenT: 0, buttons: [], paused: false,
   helpPage: 0, entry: null, lastRun: null, newBest: false,
   autopilot: false, seedParam: null, fireFlare: 0, firstRun: !save.get().seenHelp,
-  flash: 0, victoryT: 0, rotateNote: false,
+  flash: 0, victoryT: 0, wide: false,
+  // "Turn your phone upright": only while it's being played by touch
+  get rotateNote() { return this.wide && input.isTouch; },
   focus: null, // id of the menu button picked with the arrow keys
   padLost: false, // the controller came unplugged mid-run
 };
@@ -77,7 +79,7 @@ function resize() {
   view.oy = Math.floor((ch - C.dims.H * scale) / 2);
   canvas.width = Math.round(cw * dpr);
   canvas.height = Math.round(ch * dpr);
-  g.rotateNote = input.isTouch && cw > ch * 1.1;
+  g.wide = cw > ch * 1.1;
   // notch / home bar, in logical units, beyond what the letterbox already leaves
   const probe = document.getElementById('safe');
   const css = probe ? getComputedStyle(probe) : null;
@@ -438,6 +440,7 @@ function padTick() {
   if (!pad.connected) return;
   g.padLost = false;
   const wasOn = pad.on;
+  if (r.used) input.isTouch = false;
   if (r.used && !pad.on) { pad.on = true; canvas.style.cursor = 'none'; }
   if (!pad.on) return;
   if (r.pressed.length) input.onFirstInput?.();

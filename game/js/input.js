@@ -8,7 +8,8 @@ export function createInput(canvas, view) {
     aim: null,        // { x, y } where the ghost ramp is, or null
     aimLift: 0,       // 0..1 how far the touch ghost has lifted above the finger
     touchActive: false,
-    isTouch: matchMedia('(pointer: coarse)').matches,
+    // an arcade page that opened the game says what it was picked with in the frame's name
+    isTouch: matchMedia('(pointer: coarse)').matches && !/Windows NT/.test(navigator.userAgent) && !/^arcade:(gamepad|keyboard|mouse)$/.test(window.name),
     presses: [],      // queued { kind: 'place'|'tap', x, y }
     keys: [],         // queued key names
     pointers: new Map(),
@@ -87,6 +88,7 @@ export function createInput(canvas, view) {
     if (reportOpen(e)) return;
     first();
     if (GAME_KEYS.includes(e.key) || /^[a-zA-Z]$/.test(e.key)) e.preventDefault();
+    inp.isTouch = false;
     if (!e.repeat) inp.keys.push(e.key);
   });
 
