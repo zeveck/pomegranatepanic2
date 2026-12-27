@@ -46,3 +46,4 @@
 - [x] Fix (2026-12-08): #2 removed the never-shown first-run hint (c1df7f2): every way into a run clears the first-run flag first, so nothing a player sees changes. Checked: first run from a fresh save at desktop and phone, seeded autopilot runs 11–13 for 240 s (11 beat Hades), no console errors; fresh review: no defects. pages.yml moved to the two-job template (cache exclusions kept). Published, issue closed by the push.
 
 - 2026-12-11, controller support (`--gamepad`): the whole game by controller (the stick's place is the ramp's place on the screen). Tested with a pretend controller; not yet with a real one. Published.
+- 2026-12-27, "Report a bug" files reports itself through the shared report server, with the screenshot, Speak and the controller in the form, on gamegen's report.js. Holding Create for a second opens it from anywhere (Create did nothing before). The controller in use is the one being pressed, not the first listed.

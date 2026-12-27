@@ -68,7 +68,7 @@ Desktop:
 | Pause | on-screen pause button | Esc or P |
 | Mute music / sound | on-screen buttons | M (toggles both) |
 | Menus | click buttons | Enter / Space = primary button; ↑/↓ pick a button on the title and pause menus, then Enter / Space; type letters in initials entry, Backspace, Enter |
-| Report a bug | "Report a bug" on the title and pause menus | Ctrl+Shift+F, from anywhere (pauses first) |
+| Report a bug | "Report a bug" on the title and pause menus | Ctrl+Shift+F, or holding Create on a controller for a second, from anywhere (pauses first) |
 
 Controller (buttons by position; the game shows the PlayStation, Xbox or
 Nintendo names of the one last used, and goes back to mouse and keys the

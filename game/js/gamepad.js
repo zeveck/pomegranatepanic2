@@ -23,6 +23,21 @@ function stickDir(x, y, was) {
   return d;
 }
 
+// The controller in use: the last one with a button down or a stick moved, else the first. A browser can
+// list one controller twice, the first a copy that never changes.
+let padIndex = null;
+const lastAxes = {};
+function activePad() {
+  let pads = [];
+  try { pads = [...(navigator.getGamepads?.() || [])].filter(p => p?.connected); } catch { /* not allowed here */ }
+  // A stick counts when it moves, not where it rests (one can rest off-centre).
+  const used = pads.find(p => p.buttons.some(b => b.pressed)
+    || p.axes.some((a, i) => Math.abs(a - (lastAxes[p.index]?.[i] ?? a)) > 0.5));
+  for (const p of pads) if (!lastAxes[p.index] || p === used) lastAxes[p.index] = [...p.axes];
+  if (used) padIndex = used.index;
+  return pads.find(p => p.index === padIndex) || pads[0] || null;
+}
+
 export const pad = {
   on: false,               // the controller is what the player last used
   id: '', family: 'xbox', standard: true, connected: false,
@@ -41,8 +56,7 @@ export const pad = {
   // focus, whether it was used at all, and whether the controller has just gone.
   poll(ms) {
     const out = { pressed: [], dir: null, used: false, lost: false };
-    let p = null;
-    try { for (const q of navigator.getGamepads?.() || []) if (q && q.connected) { p = q; break; } } catch { /* not allowed here */ }
+    const p = activePad();
     if (!p) {
       out.lost = pad.connected;
       pad.connected = false; pad.x = pad.y = 0; pad.held = []; pad.stick = null;
@@ -104,9 +118,9 @@ export const pad = {
 // In a line of text, a button is its place in braces: "{bottom} drops a ramp".
 
 const NAMES = {
-  ps: { options: 'Options' },
-  xbox: { bottom: 'A', right: 'B', options: 'Menu' },
-  nintendo: { bottom: 'B', right: 'A', options: '+' },
+  ps: { options: 'Options', create: 'Create' },
+  xbox: { bottom: 'A', right: 'B', options: 'Menu', create: 'View' },
+  nintendo: { bottom: 'B', right: 'A', options: '+', create: '-' },
 };
 const nameOf = b => NAMES[pad.family][b];       // none: PlayStation's shapes, drawn (fonts often lack them)
 const nameFont = size => `900 ${size * 0.82}px ${FONT}`;

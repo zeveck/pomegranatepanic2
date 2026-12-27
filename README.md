@@ -64,8 +64,8 @@ fight.
   button; it works best in Chrome or Edge. The left stick aims anywhere on the
   screen (let go and it's back in the middle), ✕ drops the ramp (so do L1, R1,
   L2 and R2), and Options pauses. Xbox, Switch and other controllers work too.
-- Found a bug? Pause and pick "Report a bug", or press Ctrl+Shift+F (you'll
-  need a GitHub account).
+- Found a bug? Pause and pick "Report a bug", press Ctrl+Shift+F, or hold
+  Create on a controller for a second.
 - On a phone, play upright. You can install it from your browser's menu to
   play full screen, even offline.
 

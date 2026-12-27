@@ -26,9 +26,13 @@ export function createInput(canvas, view) {
   const first = () => { if (inp.onFirstInput) inp.onFirstInput(); };
   // While the bug report form is open, the player is typing: the game ignores
   // every key and touch (and doesn't preventDefault them either).
-  const report = document.getElementById('report');
-  const reportOpen = e => !!report && (e.composedPath?.().includes(report) || document.activeElement === report);
-  inp.reportOpen = () => !!report && document.activeElement === report;
+  inp.reportOpen = () => !!window.gameReport?.isOpen();
+  const reportOpen = e => inp.reportOpen() || !!e.composedPath?.().some(n => n.id === 'report');
+  // As the form opens: let go of everything.
+  inp.releaseAll = () => {
+    inp.pointers.clear(); inp.primary = null; inp.presses = []; inp.keys = [];
+    if (inp.touchActive) { inp.touchActive = false; inp.aim = null; inp.aimLift = 0; }
+  };
 
   canvas.addEventListener('pointerdown', e => {
     if (reportOpen(e)) return;
